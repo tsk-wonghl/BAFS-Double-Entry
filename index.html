@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BAFS: Double Entry</title>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --accent: #3498db;
+            --success: #27ae60;
+            --error: #c0392b;
+            --bg: #ecf0f1;
+            --text-light: #ecf0f1;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        h1 { color: var(--primary); margin-bottom: 10px; }
+        p { color: #7f8c8d; margin-bottom: 20px; }
+
+        .game-container {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 800px;
+        }
+
+        .transaction-box {
+            background: #fdf2e9;
+            border-left: 5px solid #e67e22;
+            padding: 20px;
+            margin-bottom: 25px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: var(--primary);
+        }
+
+        .workspace {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        /* T-Account Styling */
+        .t-account {
+            flex: 1;
+            border: 3px solid var(--primary); /* Slightly thicker border */
+            border-radius: 8px;
+            min-height: 280px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .t-header {
+            background: var(--primary);
+            color: white;
+            text-align: center;
+            padding: 12px;
+            font-weight: 800; /* Extra bold */
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-size: 1.1rem;
+        }
+
+        .t-body {
+            display: flex;
+            flex: 1;
+        }
+
+        .dr-side, .cr-side {
+            flex: 1;
+            padding: 15px;
+            transition: background 0.3s;
+            position: relative;
+        }
+
+        .dr-side { border-right: 2px solid var(--primary); }
+        
+        /* Updated Dr/Cr Styling: Larger and Darker */
+        .dr-side::before { 
+            content: "Dr"; 
+            display: block; 
+            color: var(--primary); /* Dark color */
+            font-size: 1.8rem;     /* Enlarged */
+            font-weight: 900;      /* Boldest */
+            margin-bottom: 15px;
+            opacity: 0.8;
+        }
+
+        .cr-side::before { 
+            content: "Cr"; 
+            display: block; 
+            text-align: right; 
+            color: var(--primary); /* Dark color */
+            font-size: 1.8rem;     /* Enlarged */
+            font-weight: 900;      /* Boldest */
+            margin-bottom: 15px;
+            opacity: 0.8;
+        }
+
+        .drop-active { background-color: #e8f6f3; border: 2px dashed var(--accent); }
+
+        /* Draggable Items */
+        .account-bank {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            padding: 20px;
+            background: #dfe6e9;
+            border-radius: 8px;
+            justify-content: center;
+            min-height: 80px;
+        }
+
+        .draggable {
+            background: white;
+            border: 1px solid #bdc3c7;
+            padding: 10px 18px;
+            border-radius: 25px;
+            cursor: grab;
+            box-shadow: 0 3px 6px rgba(0,0,0,0.1);
+            font-weight: 600;
+            color: var(--primary);
+            user-select: none;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .draggable:hover { box-shadow: 0 5px 10px rgba(0,0,0,0.15); }
+        .draggable:active { cursor: grabbing; transform: scale(0.95); }
+        .draggable.used { opacity: 0.4; pointer-events: none; background: #b2bec3; border-color: transparent; box-shadow: none; }
+
+        /* Controls */
+        .controls {
+            margin-top: 25px;
+            text-align: center;
+            min-height: 80px; /* Prevent jumping */
+        }
+
+        button {
+            padding: 12px 35px;
+            font-size: 1rem;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.2s;
+            box-shadow: 0 4px 0 rgba(0,0,0,0.1);
+        }
+        button:active { transform: translateY(2px); box-shadow: none; }
+
+        #checkBtn { background-color: var(--accent); color: white; }
+        #checkBtn:hover { background-color: #2980b9; }
+
+        #nextBtn { background-color: var(--primary); color: white; display: none; margin-left: 10px; }
+        #nextBtn:hover { background-color: #34495e; }
+
+        .feedback {
+            margin-bottom: 15px;
+            font-weight: bold;
+            height: 24px;
+            font-size: 1.1rem;
+        }
+        .feedback.correct { color: var(--success); }
+        .feedback.wrong { color: var(--error); }
+
+        /* Items inside T-Account */
+        .t-item {
+            background: var(--accent);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 6px;
+            margin-bottom: 8px;
+            font-size: 1rem;
+            font-weight: 500;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            animation: popIn 0.3s ease-out;
+        }
+        
+        @keyframes popIn {
+            from { transform: scale(0.8); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .remove-x { 
+            cursor: pointer; 
+            margin-left: 10px; 
+            font-weight: bold; 
+            background: rgba(0,0,0,0.2);
+            width: 20px;
+            height: 20px;
+            line-height: 20px;
+            text-align: center;
+            border-radius: 50%;
+            font-size: 0.8rem;
+        }
+        .remove-x:hover { background: rgba(0,0,0,0.4); }
+
+    </style>
+</head>
+<body>
+
+    <h1>BAFS: Double Entry</h1>
+    <p>Drag the correct accounts to the Debit or Credit side to record the transaction.</p>
+
+    <div class="game-container">
+        <div class="transaction-box" id="transactionText">
+            Loading...
+        </div>
+
+        <div class="workspace">
+            <div class="t-account">
+                <div class="t-header">JOURNAL ENTRY</div>
+                <div class="t-body">
+                    <div class="dr-side" id="drop-dr"></div>
+                    <div class="cr-side" id="drop-cr"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="account-bank" id="accountBank">
+            </div>
+
+        <div class="controls">
+            <div class="feedback" id="feedback"></div>
+            <button id="checkBtn" onclick="checkAnswer()">Submit Entry</button>
+            <button id="nextBtn" onclick="nextLevel()">Next Transaction</button>
+        </div>
+    </div>
+
+    <script>
+        // Game Data
+        const levels = [
+            {
+                text: "Started business with cash capital $100,000.",
+                dr: "Cash",
+                cr: "Capital",
+                options: ["Cash", "Capital", "Bank", "Purchases", "Sales"]
+            },
+            {
+                text: "Bought furniture by cheque $5,000.",
+                dr: "Furniture",
+                cr: "Bank",
+                options: ["Furniture", "Cash", "Bank", "Capital", "Drawings"]
+            },
+            {
+                text: "Bought goods on credit from ABC Ltd for $2,000.",
+                dr: "Purchases",
+                cr: "ABC Ltd",
+                options: ["Purchases", "Sales", "ABC Ltd", "Cash", "Bank"]
+            },
+            {
+                text: "Returned damaged goods to ABC Ltd $500.",
+                dr: "ABC Ltd",
+                cr: "Returns Outwards",
+                options: ["ABC Ltd", "Returns Inwards", "Returns Outwards", "Purchases", "Cash"]
+            },
+            {
+                text: "Owner took cash $1,000 for personal use.",
+                dr: "Drawings",
+                cr: "Cash",
+                options: ["Drawings", "Capital", "Cash", "Expenses", "Bank"]
+            }
+        ];
+
+        let currentLevel = 0;
+        let placedDr = null;
+        let placedCr = null;
+
+        const drZone = document.getElementById('drop-dr');
+        const crZone = document.getElementById('drop-cr');
+        const bank = document.getElementById('accountBank');
+
+        function initLevel() {
+            // Reset State
+            placedDr = null;
+            placedCr = null;
+            drZone.innerHTML = '';
+            crZone.innerHTML = '';
+            bank.innerHTML = '';
+            document.getElementById('feedback').textContent = '';
+            document.getElementById('feedback').className = 'feedback';
+            document.getElementById('checkBtn').style.display = 'inline-block';
+            document.getElementById('nextBtn').style.display = 'none';
+
+            // Load Data
+            const data = levels[currentLevel];
+            document.getElementById('transactionText').textContent = `${currentLevel + 1}. ${data.text}`;
+
+            // Create Draggables
+            data.options.forEach(acc => {
+                const el = document.createElement('div');
+                el.className = 'draggable';
+                el.draggable = true;
+                el.textContent = acc;
+                el.id = 'acc-' + acc;
+                
+                el.addEventListener('dragstart', dragStart);
+                bank.appendChild(el);
+            });
+        }
+
+        // Drag and Drop Logic
+        function dragStart(e) {
+            e.dataTransfer.setData('text/plain', e.target.textContent);
+            e.dataTransfer.setData('sourceId', e.target.id);
+        }
+
+        [drZone, crZone].forEach(zone => {
+            zone.addEventListener('dragover', e => {
+                e.preventDefault(); // Allow dropping
+                zone.classList.add('drop-active');
+            });
+
+            zone.addEventListener('dragleave', e => {
+                zone.classList.remove('drop-active');
+            });
+
+            zone.addEventListener('drop', e => {
+                e.preventDefault();
+                zone.classList.remove('drop-active');
+                
+                const accountName = e.dataTransfer.getData('text/plain');
+                const sourceId = e.dataTransfer.getData('sourceId');
+
+                // Prevent duplicates in same zone or multiple items in one zone
+                if(zone.children.length > 0) return; 
+
+                // Create Item in Zone
+                const item = document.createElement('div');
+                item.className = 't-item';
+                item.innerHTML = `${accountName} <span class="remove-x" onclick="removeItem(this, '${sourceId}')">×</span>`;
+                zone.appendChild(item);
+
+                // Disable source
+                document.getElementById(sourceId).classList.add('used');
+
+                // Update State
+                if(zone === drZone) placedDr = accountName;
+                if(zone === crZone) placedCr = accountName;
+            });
+        });
+
+        function removeItem(el, sourceId) {
+            const item = el.parentElement;
+            const zone = item.parentElement;
+            
+            // Re-enable source
+            document.getElementById(sourceId).classList.remove('used');
+            
+            // Clear State
+            if(zone === drZone) placedDr = null;
+            if(zone === crZone) placedCr = null;
+            
+            item.remove();
+        }
+
+        function checkAnswer() {
+            const data = levels[currentLevel];
+            const feedback = document.getElementById('feedback');
+
+            if (!placedDr || !placedCr) {
+                feedback.textContent = "Please place accounts in both Debit and Credit sides.";
+                feedback.className = 'feedback wrong';
+                return;
+            }
+
+            if (placedDr === data.dr && placedCr === data.cr) {
+                // Change 4: Sentence removed, keeping simple feedback
+                feedback.textContent = "Correct!";
+                feedback.className = 'feedback correct';
+                document.getElementById('checkBtn').style.display = 'none';
+                
+                if(currentLevel < levels.length - 1) {
+                    document.getElementById('nextBtn').style.display = 'inline-block';
+                } else {
+                    feedback.textContent = "Correct! (Simulation Complete)";
+                }
+            } else {
+                feedback.textContent = "Incorrect. Check your logic and try again.";
+                feedback.className = 'feedback wrong';
+            }
+        }
+
+        function nextLevel() {
+            currentLevel++;
+            initLevel();
+        }
+
+        // Initialize
+        initLevel();
+
+    </script>
+</body>
+</html>
